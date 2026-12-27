@@ -37,11 +37,11 @@ class OsrmClient:
         if len(stops) == 2:
             params["alternatives"] = "3"
 
-        self.throttle.wait()
         status, body = request_json(
             self.http,
             "GET",
             f"{self.base_url}/route/v1/driving/{path}",
+            throttle=self.throttle,
             params=params,
         )
         if status != 200:

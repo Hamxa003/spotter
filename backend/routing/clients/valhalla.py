@@ -34,9 +34,12 @@ class ValhallaClient:
         if len(stops) == 2:
             payload["alternates"] = 2
 
-        self.throttle.wait()
         status, body = request_json(
-            self.http, "POST", f"{self.base_url}/route", json=payload
+            self.http,
+            "POST",
+            f"{self.base_url}/route",
+            throttle=self.throttle,
+            json=payload,
         )
         if status != 200:
             if body.get("error_code") == DISTANCE_LIMIT_CODE:

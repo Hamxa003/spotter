@@ -1,10 +1,13 @@
 import threading
 import time
+from typing import Any
 
 import httpx
 
 USER_AGENT = "truck-route-planner"
-TIMEOUT_SECONDS = 20
+# A short connect timeout lets the retry happen while the user is still waiting.
+TIMEOUT = httpx.Timeout(20, connect=6)
+ATTEMPTS = 2
 
 
 class RoutingError(Exception):
@@ -38,18 +41,30 @@ class Throttle:
 
 
 def new_http_client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
+    return httpx.Client(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
 
 
 def request_json(
-    http: httpx.Client, method: str, url: str, **kwargs
-) -> tuple[int, dict]:
-    try:
-        response = http.request(method, url, **kwargs)
-        body = response.json()
-    except (httpx.HTTPError, ValueError) as error:
-        raise ProviderUnavailableError(f"Request to {url} failed") from error
-
-    if response.status_code not in (200, 400):
-        raise ProviderUnavailableError(f"{url} returned {response.status_code}")
-    return response.status_code, body
+    http: httpx.Client,
+    method: str,
+    url: str,
+    throttle: Throttle | None = None,
+    **kwargs,
+) -> tuple[int, Any]:
+    """Outages, rate limits and server errors are retried once."""
+    for attempt in range(ATTEMPTS):
+        if throttle:
+            throttle.wait()
+        try:
+            response = http.request(method, url, **kwargs)
+            status = response.status_code
+            if status in (200, 400):
+                return status, response.json()
+            failure = ProviderUnavailableError(f"{url} returned {status}")
+            retryable = status == 429 or status >= 500
+        except (httpx.HTTPError, ValueError) as error:
+            failure = ProviderUnavailableError(f"Request to {url} failed")
+            failure.__cause__ = error
+            retryable = True
+        if not retryable or attempt == ATTEMPTS - 1:
+            raise failure
