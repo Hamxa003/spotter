@@ -6,7 +6,7 @@ from routing.clients.base import (
     ProviderUnavailableError,
 )
 from routing.services.routes import CAR_PROFILE_NOTICE, select_routes
-from tests.builders import straight_line
+from tests.builders import FakeProvider, straight_line
 
 ORIGIN, DESTINATION = (-100.0, 40.0), (-98.0, 40.0)
 
@@ -14,20 +14,6 @@ ORIGIN, DESTINATION = (-100.0, 40.0), (-98.0, 40.0)
 def road(number, hours=2.0):
     """Roads with different numbers are far enough apart to share nothing."""
     return straight_line(100, hours, lat=40 + number * 0.2)
-
-
-class FakeProvider:
-    def __init__(self, name, *responses):
-        self.name = name
-        self.responses = list(responses)
-        self.calls = []
-
-    def routes(self, stops):
-        self.calls.append(stops)
-        response = self.responses.pop(0)
-        if isinstance(response, Exception):
-            raise response
-        return response
 
 
 def select(*providers):
