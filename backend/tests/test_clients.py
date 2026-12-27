@@ -11,7 +11,9 @@ from routing.clients.base import (
     ProviderUnavailableError,
     Throttle,
 )
+from routing.clients.open_meteo import OpenMeteoClient
 from routing.clients.osrm import OsrmClient
+from routing.clients.photon import PhotonClient
 from routing.clients.valhalla import ValhallaClient
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -110,3 +112,69 @@ def test_no_route(client_class, body):
 def test_outage(client_class, status, body):
     with pytest.raises(ProviderUnavailableError):
         make_client(client_class, status, body).routes(STOPS)
+
+
+@pytest.mark.parametrize("first_status, attempts", [(503, 2), (429, 2), (403, 1)])
+def test_only_temporary_failures_are_retried(first_status, attempts):
+    requests = []
+    body = fixture("osrm_routes.json")
+
+    def respond(request):
+        requests.append(request)
+        status = first_status if len(requests) == 1 else 200
+        return httpx.Response(status, json=body)
+
+    http = httpx.Client(transport=httpx.MockTransport(respond))
+    client = OsrmClient("https://router.test", http, Throttle(0))
+
+    if attempts == 1:
+        with pytest.raises(ProviderUnavailableError):
+            client.routes(STOPS)
+    else:
+        assert client.routes(STOPS)
+    assert len(requests) == attempts
+
+
+def test_open_meteo_asks_for_every_location_at_once():
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, json=[{"hourly": {"a": 1}}, {"hourly": {"a": 2}}])
+
+    http = httpx.Client(transport=httpx.MockTransport(respond))
+    client = OpenMeteoClient("https://weather.test", http)
+
+    assert client.hourly([(32.8, -96.8), (33.7, -84.4)], 3) == [{"a": 1}, {"a": 2}]
+    params = requests[0].url.params
+    assert params["latitude"] == "32.8,33.7"
+    assert params["longitude"] == "-96.8,-84.4"
+    assert params["forecast_days"] == "3"
+    assert params["wind_speed_unit"] == "mph"
+    assert params["precipitation_unit"] == "inch"
+
+
+def test_photon_builds_readable_labels_without_repeats():
+    def feature(**properties):
+        return {"properties": properties, "geometry": {"coordinates": [-87.6, 41.9]}}
+
+    body = {
+        "features": [
+            feature(name="Chicago", state="Illinois", country="United States"),
+            feature(name="Chicago", state="Illinois", country="United States"),
+            feature(housenumber="5", street="Main St", city="Dallas", state="Texas"),
+        ]
+    }
+
+    places = make_client_without_throttle(PhotonClient, body).search("chi")
+
+    assert [place["label"] for place in places] == [
+        "Chicago, Illinois, United States",
+        "5 Main St, Dallas, Texas",
+    ]
+    assert places[0]["lat"] == 41.9
+
+
+def make_client_without_throttle(client_class, body):
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+    return client_class("https://service.test", httpx.Client(transport=transport))
