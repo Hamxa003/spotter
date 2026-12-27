@@ -20,6 +20,8 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {}
+VALHALLA_URL = os.environ.get("VALHALLA_URL", "https://valhalla1.openstreetmap.de")
+OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
 USE_TZ = True
 
 REST_FRAMEWORK = {
