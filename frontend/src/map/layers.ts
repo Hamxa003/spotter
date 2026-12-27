@@ -2,13 +2,14 @@ import type { Feature, FeatureCollection, Geometry, LineString } from 'geojson'
 import type { ExpressionSpecification, GeoJSONSource, Map } from 'maplibre-gl'
 
 import { LEVELS } from '../lib/risk'
+import type { Point } from '../lib/geometry'
 import { riskSegments } from '../lib/segments'
 import type { Route } from '../types'
 
 export const CHECKPOINT_LAYER = 'checkpoints'
 export const OTHER_ROUTE_HIT_LAYER = 'other-routes-hit'
 
-const SOURCES = ['other-routes', 'segments', 'checkpoints'] as const
+const SOURCES = ['other-routes', 'segments', 'checkpoints', 'truck'] as const
 
 const levelColor = [
   'match',
@@ -61,6 +62,21 @@ export function addRouteLayers(map: Map) {
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 4, 0, 8, 2],
     },
   })
+  map.addLayer({
+    id: 'truck',
+    type: 'circle',
+    source: 'truck',
+    paint: {
+      'circle-color': '#ffffff',
+      'circle-radius': 7,
+      'circle-stroke-color': '#1f4fa3',
+      'circle-stroke-width': 5,
+    },
+  })
+}
+
+export function showTruck(map: Map, point: Point | null) {
+  setData(map, 'truck', point ? [feature({ type: 'Point', coordinates: point }, {})] : [])
 }
 
 export function showRoutes(map: Map, routes: Route[], selectedId: string) {

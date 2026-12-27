@@ -94,6 +94,8 @@ def test_plan_matches_the_contract(monkeypatch):
     [
         pytest.param({"departure": "2027-01-05T05:00"}, "past", id="past"),
         pytest.param({"departure": "tomorrow"}, "local time", id="not a date"),
+        pytest.param({"departure": "0001-01-01T00:00"}, "past", id="first year"),
+        pytest.param({"departure": "9999-12-31T23:00"}, "forecast", id="last year"),
         pytest.param(
             {"departure": "2027-01-05T08:00Z"}, "local time", id="with offset"
         ),
@@ -211,6 +213,7 @@ def test_heatmap_matches_the_contract(monkeypatch):
         {"routes": [[[-170.0, 0.0], [0.0, 0.0], [170.0, 0.0]] * 2]},
         {"departure_utc": "2027-01-01T00:00:00Z"},
         {"departure_utc": "2027-03-01T00:00:00Z"},
+        {"departure_utc": "9999-12-31T23:00:00Z"},
     ],
 )
 def test_heatmap_rejects_bad_input(monkeypatch, changes):

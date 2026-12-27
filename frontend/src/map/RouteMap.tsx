@@ -13,8 +13,16 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { CheckpointDetails } from '../components/CheckpointDetails'
+import type { Point } from '../lib/geometry'
 import type { Checkpoint, Route } from '../types'
-import { addRouteLayers, CHECKPOINT_LAYER, OTHER_ROUTE_HIT_LAYER, showRoutes } from './layers'
+import {
+  addRouteLayers,
+  CHECKPOINT_LAYER,
+  OTHER_ROUTE_HIT_LAYER,
+  showRoutes,
+  showTruck,
+} from './layers'
+import { useWeatherOverlay, type Weather } from './useWeatherOverlay'
 
 setWorkerUrl(workerUrl)
 
@@ -27,6 +35,8 @@ interface Props {
   routes: Route[]
   selectedId: string
   onSelect: (id: string) => void
+  weather: Weather | null
+  truck: Point | null
 }
 
 interface Details {
@@ -34,7 +44,7 @@ interface Details {
   container: HTMLElement
 }
 
-export function RouteMap({ routes, selectedId, onSelect }: Props) {
+export function RouteMap({ routes, selectedId, onSelect, weather, truck }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const popupRef = useRef<Popup>(null)
@@ -118,6 +128,12 @@ export function RouteMap({ routes, selectedId, onSelect }: Props) {
     }
     mapRef.current!.fitBounds(bounds, { padding: 48, duration: 600 })
   }, [ready, routes])
+
+  useEffect(() => {
+    if (ready) showTruck(mapRef.current!, truck)
+  }, [ready, truck])
+
+  useWeatherOverlay(mapRef, ready, routes, weather)
 
   return (
     <div className="map">

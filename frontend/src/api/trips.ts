@@ -1,4 +1,4 @@
-import type { Place, Plan, TripRequest } from '../types'
+import type { Heatmap, HeatmapRequest, Place, Plan, TripRequest } from '../types'
 import { requestJson } from './client'
 
 export function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
@@ -10,6 +10,15 @@ export function planTrip(trip: TripRequest, signal?: AbortSignal): Promise<Plan>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(trip),
+    signal,
+  })
+}
+
+export function fetchHeatmap(request: HeatmapRequest, signal?: AbortSignal): Promise<Heatmap> {
+  return requestJson('/api/heatmap', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
     signal,
   })
 }

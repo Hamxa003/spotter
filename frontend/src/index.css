@@ -47,9 +47,60 @@ header > p {
 }
 
 main {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+.map-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.timeline {
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid #cbd2d9;
+}
+
+.timeline p {
+  margin: 0.25rem 0 0;
+}
+
+.timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.timeline input[type='range'] {
+  flex: 1;
+  height: 2rem;
+  margin: 0;
+}
+
+.play {
+  width: 4.5rem;
+  padding: 0.35rem;
+}
+
+.timeline-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+.scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
 }
 
 .map,
@@ -126,44 +177,55 @@ main {
 }
 
 .intervals {
-  display: flex;
   margin-top: 0.25rem;
 }
 
-.intervals label {
+.intervals,
+.segmented {
+  display: flex;
+}
+
+.intervals label,
+.segmented label {
   position: relative;
   flex: 1;
   text-align: center;
   font-weight: 400;
 }
 
-.intervals input {
+.intervals input,
+.segmented input {
   position: absolute;
   opacity: 0;
 }
 
-.intervals span {
+.intervals span,
+.segmented span {
   display: block;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid #9aa5b1;
   cursor: pointer;
 }
 
-.intervals label:first-child span {
+.intervals label:first-child span,
+.segmented label:first-child span {
   border-radius: 6px 0 0 6px;
 }
 
-.intervals label:last-child span {
+.intervals label:last-child span,
+.segmented label:last-child span {
   border-radius: 0 6px 6px 0;
 }
 
-.intervals input:checked + span {
+.intervals input:checked + span,
+.segmented input:checked + span {
   background: #1f4fa3;
   border-color: #1f4fa3;
   color: #fff;
 }
 
-.intervals input:focus-visible + span {
+.intervals input:focus-visible + span,
+.segmented input:focus-visible + span {
   outline: 2px solid #1f2933;
   outline-offset: 2px;
 }
@@ -327,7 +389,11 @@ i {
   main {
     order: 1;
     flex: none;
-    height: 60dvh;
+  }
+
+  .map-area {
+    flex: none;
+    height: 55dvh;
   }
 
   /* The map credits wrap onto two lines here and would cover the legend. */

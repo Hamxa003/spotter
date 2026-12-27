@@ -15,6 +15,8 @@ from routing.services.geo import (
 )
 
 NO_ROUTE_CODES = {"NoRoute", "NoSegment"}
+# OSRM moves a stop to the nearest road however far away that is.
+MAX_SNAP_METERS = 50_000
 
 
 class OsrmClient:
@@ -48,6 +50,10 @@ class OsrmClient:
             if body.get("code") in NO_ROUTE_CODES:
                 raise NoRouteError(body.get("message"))
             raise ProviderUnavailableError(body.get("message"))
+
+        ends = (body["waypoints"][0], body["waypoints"][-1])
+        if any(end["distance"] > MAX_SNAP_METERS for end in ends):
+            raise NoRouteError("A place is too far from any road")
 
         return [_parse_route(route) for route in body["routes"]]
 

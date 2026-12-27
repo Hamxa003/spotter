@@ -43,6 +43,19 @@ export interface Route {
   checkpoints: Checkpoint[]
 }
 
+export interface HeatmapRequest {
+  departure_utc: string
+  routes: [number, number][][]
+}
+
+export type WeatherVariable = 'wind' | 'rain' | 'snow'
+
+/** One series per point, holding a value for each hour. Null means no forecast. */
+export interface Heatmap extends Record<WeatherVariable, (number | null)[][]> {
+  hours: number[]
+  points: [number, number][]
+}
+
 export interface Plan {
   provider: string
   departure_utc: string

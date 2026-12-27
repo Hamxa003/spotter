@@ -1,15 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { planTrip } from './api/trips'
+import { ApiError } from './api/client'
+import { fetchHeatmap, planTrip } from './api/trips'
+import { HeatmapControls } from './components/HeatmapControls'
 import { Legend } from './components/Legend'
 import { RouteResults } from './components/RouteResults'
 import { TripForm } from './components/TripForm'
+import { useHourPlayer } from './hooks/useHourPlayer'
+import { resample } from './lib/geometry'
+import { hourLabel, truckTracker } from './lib/timeline'
 import { RouteMap } from './map/RouteMap'
-import type { Route, TripRequest } from './types'
+import type { Route, TripRequest, WeatherVariable } from './types'
 
 const NO_ROUTES: Route[] = []
 const PHONE_QUERY = '(max-width: 760px)'
+// The weather map only needs the rough shape of each road.
+const MILES_BETWEEN_OUTLINE_POINTS = 10
+// A long trip can use up the weather service's limit for the minute. The server
+// keeps what it already fetched, so a later attempt only asks for the rest.
+const HEATMAP_RETRIES = 2
+const HEATMAP_RETRY_MS = 35_000
 
 export function App() {
   const [trip, setTrip] = useState<TripRequest | null>(null)
@@ -40,6 +51,37 @@ export function App() {
     if (plan && isPhone()) mapRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [plan])
 
+  const player = useHourPlayer()
+  const [variable, setVariable] = useState<WeatherVariable>('wind')
+
+  const heatmapRequest = useMemo(
+    () =>
+      plan && {
+        departure_utc: plan.departure_utc,
+        routes: plan.routes.map((route) =>
+          resample(
+            route.geometry,
+            Math.ceil(route.distance_miles / MILES_BETWEEN_OUTLINE_POINTS),
+          ),
+        ),
+      },
+    [plan],
+  )
+  // Starts only once there are routes, so a failure here leaves them in place.
+  const heatmap = useQuery({
+    queryKey: ['heatmap', heatmapRequest],
+    queryFn: ({ signal }) => fetchHeatmap(heatmapRequest!, signal),
+    enabled: heatmapRequest !== undefined,
+    staleTime: Infinity,
+    retry: (failures, error) =>
+      error instanceof ApiError && error.status === 503 && failures < HEATMAP_RETRIES,
+    retryDelay: HEATMAP_RETRY_MS,
+  })
+
+  const selected = routes.find((route) => route.id === selectedId)
+  const trackTruck = useMemo(() => selected && truckTracker(selected), [selected])
+  const truck = useMemo(() => trackTruck?.(player.hour), [trackTruck, player.hour])
+
   function selectFromMap(id: string) {
     setChosenId(id)
     if (!isPhone()) document.getElementById(`route-${id}`)?.scrollIntoView({ block: 'nearest' })
@@ -47,6 +89,7 @@ export function App() {
 
   function submit(next: TripRequest) {
     setChosenId(null)
+    player.seek(0)
     if (JSON.stringify(next) === JSON.stringify(trip)) refetch()
     else setTrip(next)
   }
@@ -86,8 +129,36 @@ export function App() {
         </section>
       </div>
       <main ref={mapRef}>
-        <RouteMap routes={routes} selectedId={selectedId} onSelect={selectFromMap} />
-        <Legend />
+        <div className="map-area">
+          <RouteMap
+            routes={routes}
+            selectedId={selectedId}
+            onSelect={selectFromMap}
+            weather={heatmap.data ? { data: heatmap.data, variable, hour: player.hour } : null}
+            truck={truck?.point ?? null}
+          />
+          <Legend />
+        </div>
+        {plan && truck && (
+          <HeatmapControls
+            variable={variable}
+            onVariable={setVariable}
+            hour={player.hour}
+            onHour={player.seek}
+            playing={player.playing}
+            onTogglePlay={player.toggle}
+            timeLabel={hourLabel(
+              plan.departure_utc,
+              player.hour,
+              plan.routes[0].checkpoints[0].timezone,
+            )}
+            truckLabel={truck.label}
+            loading={heatmap.isFetching}
+            waiting={heatmap.isFetching && heatmap.failureCount > 0}
+            error={heatmap.isFetching ? null : (heatmap.error?.message ?? null)}
+            onRetry={() => heatmap.refetch()}
+          />
+        )}
       </main>
     </div>
   )

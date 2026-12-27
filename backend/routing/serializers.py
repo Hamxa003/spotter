@@ -14,6 +14,9 @@ INTERVALS_MILES = (10, 25, 50)
 MIN_TRIP_MILES = 0.5
 # Lets a form that defaults to the current time be submitted a little later.
 PAST_GRACE = timedelta(minutes=5)
+# Far outside the forecast, and keeps date arithmetic away from the calendar's ends.
+MAX_DAYS_AHEAD = timedelta(days=30)
+TOO_FAR_AHEAD = "Departure is beyond the weather forecast. Choose an earlier date."
 MAX_ROUTE_POINTS = 1000
 # Bounds the work done for one heatmap. Three coast to coast routes are well under it.
 MAX_TOTAL_MILES = 15_000
@@ -64,6 +67,12 @@ class TripSerializer(serializers.Serializer):
                 "Origin and destination must be different places."
             )
 
+        # Checked before converting, which overflows at the ends of the calendar.
+        today = timezone.now().replace(tzinfo=None)
+        if data["departure"] < today - timedelta(days=2):
+            raise serializers.ValidationError("Departure is in the past.")
+        if data["departure"] > today + MAX_DAYS_AHEAD:
+            raise serializers.ValidationError(TOO_FAR_AHEAD)
         departure = local_to_utc(data["departure"], origin[1], origin[0])
         if departure < timezone.now() - PAST_GRACE:
             raise serializers.ValidationError("Departure is in the past.")
@@ -94,6 +103,8 @@ class HeatmapSerializer(serializers.Serializer):
     def validate_departure_utc(self, value):
         if value < timezone.now() - timedelta(days=1):
             raise serializers.ValidationError("Departure is in the past.")
+        if value > timezone.now() + MAX_DAYS_AHEAD:
+            raise serializers.ValidationError(TOO_FAR_AHEAD)
         return value
 
     def validate_routes(self, routes):

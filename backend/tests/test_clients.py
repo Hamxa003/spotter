@@ -69,6 +69,14 @@ def test_osrm_returns_routes_in_miles():
         assert_usable(line)
 
 
+def test_osrm_rejects_a_stop_it_had_to_move_far_to_reach_a_road():
+    body = fixture("osrm_routes.json")
+    body["waypoints"][0]["distance"] = 7_900_000
+
+    with pytest.raises(NoRouteError):
+        make_client(OsrmClient, 200, body).routes(STOPS)
+
+
 def test_valhalla_waypoints_pass_through_without_asking_for_alternatives():
     requests = []
     client = make_client(ValhallaClient, 200, fixture("valhalla_routes.json"), requests)

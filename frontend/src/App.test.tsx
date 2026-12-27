@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { App } from './App'
-import type { Plan, Route } from './types'
+import type { Checkpoint, Plan, Route } from './types'
 
 vi.mock('./map/RouteMap', () => ({ RouteMap: () => null }))
 
@@ -18,13 +18,19 @@ function route(id: string, rank: number): Route {
     rank,
     distance_miles: 800,
     duration_s: 48000,
-    geometry: [],
+    geometry: [
+      [-97, 32],
+      [-84, 33],
+    ],
     summary: {
       miles_by_level: { low: 700, moderate: 100, high: 0, severe: 0, no_travel: 0 },
       average_risk: 0.13,
       max_level: 'moderate',
     },
-    checkpoints: [],
+    checkpoints: [
+      { mile: 0, eta_utc: '2027-01-05T14:00:00Z', timezone: 'America/Chicago' } as Checkpoint,
+      { mile: 800, eta_utc: '2027-01-06T03:20:00Z', timezone: 'America/New_York' } as Checkpoint,
+    ],
   }
 }
 
@@ -47,10 +53,18 @@ function renderApp(fetch: typeof globalThis.fetch) {
   )
 }
 
+function server(plan: Plan) {
+  return vi.fn(async (url: RequestInfo | URL) =>
+    url === '/api/heatmap'
+      ? Response.json({ error: { message: 'Weather is unavailable.' } }, { status: 500 })
+      : Response.json(plan),
+  )
+}
+
 const planButton = () => screen.getByRole('button', { name: 'Plan trip' })
 
 test('selects the recommended route and lets another be chosen', async () => {
-  renderApp(vi.fn().mockResolvedValue(Response.json(PLAN)))
+  renderApp(server(PLAN))
   fireEvent.click(planButton())
 
   const first = await screen.findByRole('button', { name: /Route 1.*Recommended/ })
@@ -64,7 +78,7 @@ test('selects the recommended route and lets another be chosen', async () => {
 })
 
 test('warns against departing when every route has No Travel miles', async () => {
-  renderApp(vi.fn().mockResolvedValue(Response.json({ ...PLAN, travel_advised: false })))
+  renderApp(server({ ...PLAN, travel_advised: false }))
   fireEvent.click(planButton())
 
   expect(await screen.findByText('Do not depart')).toBeTruthy()
@@ -73,12 +87,9 @@ test('warns against departing when every route has No Travel miles', async () =>
 })
 
 test("shows the server's error and retries", async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({ error: { message: 'No route was found.' } }, { status: 422 }),
-    )
-    .mockResolvedValueOnce(Response.json(PLAN))
+  const fetch = server(PLAN).mockResolvedValueOnce(
+    Response.json({ error: { message: 'No route was found.' } }, { status: 422 }),
+  )
   renderApp(fetch)
   fireEvent.click(planButton())
 
@@ -103,4 +114,44 @@ test('cancels the earlier request when a new trip is planned', async () => {
   await vi.waitFor(() => expect(signals).toHaveLength(2))
   expect(signals[0].aborted).toBe(true)
   expect(signals[1].aborted).toBe(false)
+})
+
+test('keeps the routes when the weather map fails', async () => {
+  renderApp(server(PLAN))
+  fireEvent.click(planButton())
+
+  expect(await screen.findByText(/Weather is unavailable/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Route 1/ })).toBeTruthy()
+})
+
+test('moving the slider changes the time without any request', async () => {
+  const fetch = server(PLAN)
+  renderApp(fetch)
+  fireEvent.click(planButton())
+  await screen.findByText(/Weather is unavailable/)
+  const requests = fetch.mock.calls.length
+
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '5' } })
+
+  expect(screen.getByText('Tue, Jan 5, 1:00 PM CST')).toBeTruthy()
+  expect(fetch.mock.calls).toHaveLength(requests)
+})
+
+test('waits and asks again when the weather service is busy', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const fetch = vi.fn(async (url: RequestInfo | URL) =>
+    url === '/api/heatmap'
+      ? Response.json({ error: { message: 'Busy.' } }, { status: 503 })
+      : Response.json(PLAN),
+  )
+  const heatmapCalls = () => fetch.mock.calls.filter(([url]) => url === '/api/heatmap').length
+  renderApp(fetch)
+  fireEvent.click(planButton())
+
+  expect(await screen.findByText(/weather service is busy/)).toBeTruthy()
+  await vi.advanceTimersByTimeAsync(70_000)
+
+  expect(await screen.findByText(/Busy\./)).toBeTruthy()
+  expect(heatmapCalls()).toBe(3)
+  vi.useRealTimers()
 })
