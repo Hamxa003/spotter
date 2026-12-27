@@ -4,7 +4,13 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from routing.clients import geocoder, routing_providers, weather_client
-from routing.serializers import TripSerializer, plan_payload
+from routing.serializers import (
+    HeatmapSerializer,
+    TripSerializer,
+    heatmap_payload,
+    plan_payload,
+)
+from routing.services.corridor import build_heatmap
 from routing.services.planner import plan_trip
 
 MIN_QUERY_LENGTH = 2
@@ -34,3 +40,16 @@ def plan(request):
         timezone.now(),
     )
     return Response(plan_payload(result))
+
+
+@api_view(["POST"])
+def heatmap(request):
+    serializer = HeatmapSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    result = build_heatmap(
+        serializer.validated_data["routes"],
+        serializer.validated_data["departure_utc"],
+        timezone.now(),
+        weather_client(),
+    )
+    return Response(heatmap_payload(result))

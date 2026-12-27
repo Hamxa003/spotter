@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 from rest_framework import serializers
 
-from routing.services.geo import haversine_miles
+from routing.services.corridor import HOURS, Heatmap
+from routing.services.geo import haversine_miles, segment_miles
 from routing.services.planner import AssessedCheckpoint, AssessedRoute, Plan, Trip
 from routing.services.timezones import local_to_utc
 
@@ -13,6 +14,9 @@ INTERVALS_MILES = (10, 25, 50)
 MIN_TRIP_MILES = 0.5
 # Lets a form that defaults to the current time be submitted a little later.
 PAST_GRACE = timedelta(minutes=5)
+MAX_ROUTE_POINTS = 1000
+# Bounds the work done for one heatmap. Three coast to coast routes are well under it.
+MAX_TOTAL_MILES = 15_000
 
 
 class FiniteFloatField(serializers.FloatField):
@@ -71,6 +75,45 @@ class TripSerializer(serializers.Serializer):
             load_lb=data["load_lb"],
             interval_miles=data["interval_miles"],
         )
+
+
+class HeatmapSerializer(serializers.Serializer):
+    departure_utc = serializers.DateTimeField()
+    routes = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.ListField(
+                child=FiniteFloatField(), min_length=2, max_length=2
+            ),
+            min_length=2,
+            max_length=MAX_ROUTE_POINTS,
+        ),
+        min_length=1,
+        max_length=3,
+    )
+
+    def validate_departure_utc(self, value):
+        if value < timezone.now() - timedelta(days=1):
+            raise serializers.ValidationError("Departure is in the past.")
+        return value
+
+    def validate_routes(self, routes):
+        for route in routes:
+            if any(abs(lon) > 180 or abs(lat) > 85 for lon, lat in route):
+                raise serializers.ValidationError("Coordinates are out of range.")
+        total = sum(sum(segment_miles(route)) for route in routes)
+        if total > MAX_TOTAL_MILES:
+            raise serializers.ValidationError("The routes are too long.")
+        return routes
+
+
+def heatmap_payload(heatmap: Heatmap) -> dict:
+    return {
+        "hours": list(HOURS),
+        "points": heatmap.points,
+        "wind": heatmap.wind,
+        "rain": heatmap.rain,
+        "snow": heatmap.snow,
+    }
 
 
 def plan_payload(plan: Plan) -> dict:

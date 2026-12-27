@@ -179,3 +179,44 @@ def test_geocode_needs_a_query():
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_input"
+
+
+def post_heatmap(**changes):
+    body = {
+        "departure_utc": "2027-01-05T14:00:00Z",
+        "routes": [[[-100.0, 40.0], [-98.0, 40.0]]],
+        **changes,
+    }
+    return APIClient().post("/api/heatmap", body, format="json")
+
+
+def test_heatmap_matches_the_contract(monkeypatch):
+    use(monkeypatch)
+
+    response = post_heatmap()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body.keys() == {"hours", "points", "wind", "rain", "snow"}
+    assert body["hours"] == list(range(49))
+    assert len(body["wind"]) == len(body["points"]) > 0
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"routes": []},
+        {"routes": [[[-100.0, 40.0]]]},
+        {"routes": [[[-200.0, 40.0], [-98.0, 40.0]]]},
+        {"routes": [[[-170.0, 0.0], [0.0, 0.0], [170.0, 0.0]] * 2]},
+        {"departure_utc": "2027-01-01T00:00:00Z"},
+        {"departure_utc": "2027-03-01T00:00:00Z"},
+    ],
+)
+def test_heatmap_rejects_bad_input(monkeypatch, changes):
+    use(monkeypatch)
+
+    response = post_heatmap(**changes)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["message"]

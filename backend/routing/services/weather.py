@@ -83,20 +83,23 @@ def grid_locations(points: Sequence[tuple[float, float]]) -> list[Location]:
     """One location per (latitude, longitude), on a coarser grid for long trips."""
     step = GRID_STEP_DEGREES
     while True:
-        locations = [(_snap(lat, step), _snap(lon, step)) for lat, lon in points]
+        locations = [(snap(lat, step), snap(lon, step)) for lat, lon in points]
         if len(set(locations)) <= MAX_LOCATIONS:
             return locations
         step += GRID_STEP_DEGREES
 
 
+def forecast_horizon(now: datetime) -> datetime:
+    return _start_of_day(now) + timedelta(days=MAX_FORECAST_DAYS) - HOUR
+
+
 def forecast_days_needed(last_moment: datetime, now: datetime) -> int:
-    today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    if last_moment > today + timedelta(days=MAX_FORECAST_DAYS) - HOUR:
+    if last_moment > forecast_horizon(now):
         raise BeyondForecastError(
             f"The trip ends after the {MAX_FORECAST_DAYS} day weather forecast. "
             "Choose an earlier departure."
         )
-    return (_next_hour(last_moment) - today).days + 1
+    return (_next_hour(last_moment) - _start_of_day(now)).days + 1
 
 
 def fetch_forecasts(
@@ -143,8 +146,12 @@ def _parse(hourly: dict) -> Forecast:
         raise WeatherUnavailableError("The forecast is incomplete") from error
 
 
-def _snap(value: float, step: float) -> float:
+def snap(value: float, step: float) -> float:
     return round(round(value / step) * step, 2)
+
+
+def _start_of_day(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def _next_hour(moment: datetime) -> datetime:
