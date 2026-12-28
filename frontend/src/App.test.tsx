@@ -6,6 +6,7 @@ import { App } from './App'
 import type { Checkpoint, Plan, Route } from './types'
 
 vi.mock('./map/RouteMap', () => ({ RouteMap: () => null }))
+vi.mock('./components/ServerStatus', () => ({ ServerStatus: () => null }))
 
 afterEach(() => {
   cleanup()

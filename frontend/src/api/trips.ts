@@ -1,6 +1,10 @@
 import type { Heatmap, HeatmapRequest, Place, Plan, TripRequest } from '../types'
 import { requestJson } from './client'
 
+export function checkHealth(signal?: AbortSignal): Promise<{ status: string }> {
+  return requestJson('/api/health', { signal })
+}
+
 export function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
   return requestJson(`/api/geocode?${new URLSearchParams({ q: query })}`, { signal })
 }

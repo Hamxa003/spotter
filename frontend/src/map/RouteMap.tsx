@@ -28,6 +28,8 @@ setWorkerUrl(workerUrl)
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const PHONE_QUERY = '(max-width: 760px)'
+const DATA_CREDITS =
+  '<a href="https://open-meteo.com/">Weather by Open-Meteo.com</a> | Routes: Valhalla, OSRM'
 // Extra reach around a tap, because the checkpoint circles are small for a finger.
 const TAP_MARGIN = 6
 
@@ -92,6 +94,7 @@ export function RouteMap({ routes, selectedId, onSelect, weather, truck }: Props
       center: [-96, 38],
       zoom: 3,
       cooperativeGestures: window.matchMedia(PHONE_QUERY).matches,
+      attributionControl: { customAttribution: DATA_CREDITS },
     })
     map.addControl(new NavigationControl({ showCompass: false }))
     map.on('load', () => {

@@ -109,6 +109,14 @@ main {
   height: 100%;
 }
 
+.map-loading {
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+}
+
 .map-error {
   position: absolute;
   top: 0.5rem;

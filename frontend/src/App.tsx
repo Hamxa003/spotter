@@ -1,17 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError } from './api/client'
 import { fetchHeatmap, planTrip } from './api/trips'
 import { HeatmapControls } from './components/HeatmapControls'
 import { Legend } from './components/Legend'
+import { MapBoundary } from './components/MapBoundary'
 import { RouteResults } from './components/RouteResults'
+import { ServerStatus } from './components/ServerStatus'
 import { TripForm } from './components/TripForm'
 import { useHourPlayer } from './hooks/useHourPlayer'
 import { resample } from './lib/geometry'
 import { hourLabel, truckTracker } from './lib/timeline'
-import { RouteMap } from './map/RouteMap'
 import type { Route, TripRequest, WeatherVariable } from './types'
+
+// The map library is large, so the form does not wait for it.
+const RouteMap = lazy(() =>
+  import('./map/RouteMap').then((module) => ({ default: module.RouteMap })),
+)
 
 const NO_ROUTES: Route[] = []
 const PHONE_QUERY = '(max-width: 760px)'
@@ -100,6 +106,7 @@ export function App() {
         <header>
           <h1>Weather-Aware Truck Routing</h1>
           <p>Compare routes by the weather your truck will meet on the way.</p>
+          <ServerStatus />
           <TripForm onSubmit={submit} />
           {isFetching && (
             <p className="message loading" role="status">
@@ -130,13 +137,17 @@ export function App() {
       </div>
       <main ref={mapRef}>
         <div className="map-area">
-          <RouteMap
-            routes={routes}
-            selectedId={selectedId}
-            onSelect={selectFromMap}
-            weather={heatmap.data ? { data: heatmap.data, variable, hour: player.hour } : null}
-            truck={truck?.point ?? null}
-          />
+          <MapBoundary>
+            <Suspense fallback={<p className="map map-loading">Loading the map...</p>}>
+              <RouteMap
+                routes={routes}
+                selectedId={selectedId}
+                onSelect={selectFromMap}
+                weather={heatmap.data ? { data: heatmap.data, variable, hour: player.hour } : null}
+                truck={truck?.point ?? null}
+              />
+            </Suspense>
+          </MapBoundary>
           <Legend />
         </div>
         {plan && truck && (
