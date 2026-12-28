@@ -4,15 +4,16 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from './api/client'
 import { fetchHeatmap, planTrip } from './api/trips'
 import { HeatmapControls } from './components/HeatmapControls'
-import { Legend } from './components/Legend'
 import { MapBoundary } from './components/MapBoundary'
 import { RouteResults } from './components/RouteResults'
 import { ServerStatus } from './components/ServerStatus'
 import { TripForm } from './components/TripForm'
 import { useHourPlayer } from './hooks/useHourPlayer'
 import { resample } from './lib/geometry'
+import { routeWeather } from './lib/routeWeather'
+import { riskSegments, type Segment } from './lib/segments'
 import { hourLabel, truckTracker } from './lib/timeline'
-import type { Route, TripRequest, WeatherVariable } from './types'
+import type { MapLayer, Route, TripRequest } from './types'
 
 // The map library is large, so the form does not wait for it.
 const RouteMap = lazy(() =>
@@ -20,6 +21,7 @@ const RouteMap = lazy(() =>
 )
 
 const NO_ROUTES: Route[] = []
+const NO_SEGMENTS: Segment[] = []
 const PHONE_QUERY = '(max-width: 760px)'
 // The weather map only needs the rough shape of each road.
 const MILES_BETWEEN_OUTLINE_POINTS = 10
@@ -58,7 +60,8 @@ export function App() {
   }, [plan])
 
   const player = useHourPlayer()
-  const [variable, setVariable] = useState<WeatherVariable>('wind')
+  const [layer, setLayer] = useState<MapLayer>('trip')
+  const [area, setArea] = useState(false)
 
   const heatmapRequest = useMemo(
     () =>
@@ -88,6 +91,25 @@ export function App() {
   const trackTruck = useMemo(() => selected && truckTracker(selected), [selected])
   const truck = useMemo(() => trackTruck?.(player.hour), [trackTruck, player.hour])
 
+  const forecastLine = useMemo(
+    () => selected && heatmap.data && routeWeather(selected, heatmap.data),
+    [selected, heatmap.data],
+  )
+  const segments = useMemo(() => {
+    if (!selected) return NO_SEGMENTS
+    if (layer === 'trip') return riskSegments(selected)
+    return (
+      forecastLine?.(layer, player.hour) ?? [
+        { level: 'unknown' as const, points: selected.geometry },
+      ]
+    )
+  }, [selected, layer, forecastLine, player.hour])
+
+  // Trip risk does not change with time, so using the timeline switches to a forecast.
+  function showForecast() {
+    if (layer === 'trip') setLayer('wind')
+  }
+
   function selectFromMap(id: string) {
     setChosenId(id)
     if (!isPhone()) document.getElementById(`route-${id}`)?.scrollIntoView({ block: 'nearest' })
@@ -103,9 +125,16 @@ export function App() {
   return (
     <div className="app">
       <div className="panel">
-        <header>
-          <h1>Weather-Aware Truck Routing</h1>
-          <p>Compare routes by the weather your truck will meet on the way.</p>
+        <header className="brand">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 6h12v10H2zM15 9h4l3 4v3h-7zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
+          </svg>
+          <div>
+            <h1>Weather-Aware Truck Routing</h1>
+            <p>Compare routes by the weather your truck will meet on the way.</p>
+          </div>
+        </header>
+        <div className="planner">
           <ServerStatus />
           <TripForm onSubmit={submit} />
           {isFetching && (
@@ -121,7 +150,7 @@ export function App() {
               </button>
             </div>
           )}
-        </header>
+        </div>
         <section className="results" aria-label="Routes">
           {plan ? (
             <RouteResults plan={plan} selectedId={selectedId} onSelect={setChosenId} />
@@ -142,22 +171,34 @@ export function App() {
               <RouteMap
                 routes={routes}
                 selectedId={selectedId}
+                segments={segments}
                 onSelect={selectFromMap}
-                weather={heatmap.data ? { data: heatmap.data, variable, hour: player.hour } : null}
+                weather={
+                  area && layer !== 'trip' && heatmap.data
+                    ? { data: heatmap.data, variable: layer, hour: player.hour }
+                    : null
+                }
                 truck={truck?.point ?? null}
               />
             </Suspense>
           </MapBoundary>
-          <Legend />
         </div>
         {plan && truck && (
           <HeatmapControls
-            variable={variable}
-            onVariable={setVariable}
+            layer={layer}
+            onLayer={setLayer}
+            area={area}
+            onArea={setArea}
             hour={player.hour}
-            onHour={player.seek}
+            onHour={(hour) => {
+              showForecast()
+              player.seek(hour)
+            }}
             playing={player.playing}
-            onTogglePlay={player.toggle}
+            onTogglePlay={() => {
+              showForecast()
+              player.toggle()
+            }}
             timeLabel={hourLabel(
               plan.departure_utc,
               player.hour,

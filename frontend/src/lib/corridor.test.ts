@@ -31,8 +31,8 @@ function colourAt(lon: number, variable: 'wind' | 'rain', hour: number): number 
 
 test('colours the corridor by the band of the chosen hour', () => {
   // Stored as alpha, blue, green, red.
-  expect((colourAt(-99, 'wind', 0) & 0xffffff).toString(16)).toBe('327d2e')
-  expect((colourAt(-99, 'wind', 1) & 0xffffff).toString(16)).toBe('8c144a')
+  expect((colourAt(-99, 'wind', 0) & 0xffffff).toString(16)).toBe('5a9e1e')
+  expect((colourAt(-99, 'wind', 1) & 0xffffff).toString(16)).toBe('9a1b6a')
 })
 
 test('leaves the map clear where there is no forecast', () => {

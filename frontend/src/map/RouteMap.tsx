@@ -14,12 +14,14 @@ import { createPortal } from 'react-dom'
 
 import { CheckpointDetails } from '../components/CheckpointDetails'
 import type { Point } from '../lib/geometry'
+import type { Segment } from '../lib/segments'
 import type { Checkpoint, Route } from '../types'
 import {
   addRouteLayers,
   CHECKPOINT_LAYER,
   OTHER_ROUTE_HIT_LAYER,
   showRoutes,
+  showSegments,
   showTruck,
 } from './layers'
 import { useWeatherOverlay, type Weather } from './useWeatherOverlay'
@@ -36,6 +38,7 @@ const TAP_MARGIN = 6
 interface Props {
   routes: Route[]
   selectedId: string
+  segments: Segment[]
   onSelect: (id: string) => void
   weather: Weather | null
   truck: Point | null
@@ -46,7 +49,7 @@ interface Details {
   container: HTMLElement
 }
 
-export function RouteMap({ routes, selectedId, onSelect, weather, truck }: Props) {
+export function RouteMap({ routes, selectedId, segments, onSelect, weather, truck }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map>(null)
   const popupRef = useRef<Popup>(null)
@@ -124,12 +127,25 @@ export function RouteMap({ routes, selectedId, onSelect, weather, truck }: Props
   }, [ready, routes, selectedId])
 
   useEffect(() => {
+    if (ready) showSegments(mapRef.current!, segments)
+  }, [ready, segments])
+
+  useEffect(() => {
     if (!ready || !routes.length) return
     const bounds = new LngLatBounds()
     for (const route of routes) {
       for (const point of route.geometry) bounds.extend(point)
     }
-    mapRef.current!.fitBounds(bounds, { padding: 48, duration: 600 })
+    mapRef.current!.fitBounds(bounds, {
+      // Leaves room for the controls that float over the bottom of a wide map.
+      padding: {
+        top: 40,
+        left: 40,
+        right: 60,
+        bottom: window.matchMedia(PHONE_QUERY).matches ? 40 : 250,
+      },
+      duration: 600,
+    })
   }, [ready, routes])
 
   useEffect(() => {

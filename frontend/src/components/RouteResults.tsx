@@ -58,8 +58,9 @@ function RouteCard({ route, label, selected, onSelect }: CardProps) {
         <strong>Route {route.rank}</strong>
         {label && <span className="badge">{label}</span>}
       </span>
-      <span>
-        {formatDuration(route.duration_s)} · {formatMiles(route.distance_miles)}
+      <span className="card-trip">
+        <span className="duration">{formatDuration(route.duration_s)}</span>
+        <span>{formatMiles(route.distance_miles)}</span>
       </span>
       <span className="bar" aria-hidden="true">
         {present.map((level) => (
@@ -77,7 +78,7 @@ function RouteCard({ route, label, selected, onSelect }: CardProps) {
           </span>
         ))}
       </span>
-      <span>Worst level: {levelOf(max_level).label}</span>
+      <span className="worst">Worst level: {levelOf(max_level).label}</span>
     </button>
   )
 }

@@ -39,29 +39,33 @@ export function TripForm({ onSubmit }: { onSubmit: (trip: TripRequest) => void }
 
   return (
     <form onSubmit={submit} noValidate>
-      <PlaceInput label="Origin" value={origin} onChange={setOrigin} />
-      <PlaceInput label="Destination" value={destination} onChange={setDestination} />
+      <div className="places">
+        <PlaceInput label="Origin" value={origin} onChange={setOrigin} />
+        <PlaceInput label="Destination" value={destination} onChange={setDestination} />
+      </div>
 
-      <label className="field">
-        Departure (local time at origin)
-        <input
-          type="datetime-local"
-          value={departure}
-          onChange={(event) => setDeparture(event.target.value)}
-        />
-      </label>
+      <div className="columns">
+        <label className="field">
+          Departure (origin time)
+          <input
+            type="datetime-local"
+            value={departure}
+            onChange={(event) => setDeparture(event.target.value)}
+          />
+        </label>
 
-      <label className="field">
-        Load weight (lb)
-        <input
-          type="number"
-          inputMode="numeric"
-          min="1"
-          max={MAX_LOAD_LB}
-          value={load}
-          onChange={(event) => setLoad(event.target.value)}
-        />
-      </label>
+        <label className="field">
+          Load (lb)
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max={MAX_LOAD_LB}
+            value={load}
+            onChange={(event) => setLoad(event.target.value)}
+          />
+        </label>
+      </div>
 
       <fieldset className="field">
         <legend>Check weather every</legend>

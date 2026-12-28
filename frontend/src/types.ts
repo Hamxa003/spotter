@@ -50,6 +50,8 @@ export interface HeatmapRequest {
 
 export type WeatherVariable = 'wind' | 'rain' | 'snow'
 
+export type MapLayer = 'trip' | WeatherVariable
+
 /** One series per point, holding a value for each hour. Null means no forecast. */
 export interface Heatmap extends Record<WeatherVariable, (number | null)[][]> {
   hours: number[]
