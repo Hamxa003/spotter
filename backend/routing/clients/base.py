@@ -4,7 +4,8 @@ from typing import Any
 
 import httpx
 
-USER_AGENT = "truck-route-planner"
+# The public servers ask callers to identify themselves. Valhalla reads X-Client-Id.
+CLIENT_NAME = "truck-route-planner"
 # A short connect timeout lets the retry happen while the user is still waiting.
 TIMEOUT = httpx.Timeout(20, connect=6)
 ATTEMPTS = 2
@@ -41,7 +42,8 @@ class Throttle:
 
 
 def new_http_client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
+    headers = {"User-Agent": CLIENT_NAME, "X-Client-Id": CLIENT_NAME}
+    return httpx.Client(timeout=TIMEOUT, headers=headers)
 
 
 def request_json(
