@@ -62,7 +62,9 @@ def request_json(
             status = response.status_code
             if status in (200, 400):
                 return status, response.json()
-            failure = ProviderUnavailableError(f"{url} returned {status}")
+            # The body says which limit was hit, which the status alone does not.
+            reason = response.text[:200]
+            failure = ProviderUnavailableError(f"{url} returned {status}: {reason}")
             retryable = status == 429 or status >= 500
         except (httpx.HTTPError, ValueError) as error:
             failure = ProviderUnavailableError(f"Request to {url} failed")

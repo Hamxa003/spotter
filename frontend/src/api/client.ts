@@ -1,4 +1,3 @@
-const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 const UNREACHABLE = 'The server cannot be reached. Check your connection and try again.'
 
 export class ApiError extends Error {
@@ -10,10 +9,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
+export async function requestJson<T>(url: string, init: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(BASE_URL + path, init)
+    response = await fetch(url, init)
   } catch (error) {
     if (init.signal?.aborted) throw error
     throw new Error(UNREACHABLE, { cause: error })
